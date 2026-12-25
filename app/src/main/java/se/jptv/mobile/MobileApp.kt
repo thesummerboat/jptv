@@ -264,6 +264,9 @@ private fun MobileShell(vm: AppViewModel, screen: Screen) {
                 Screen.YouTube, is Screen.YouTubeChannel, Screen.YouTubeSearch -> Box(Modifier.fillMaxSize().padding(24.dp)) {
                     Text("YouTube finns än så länge på TV:n och i webben (JPTV Web).")
                 }
+                Screen.Wish, is Screen.WishTitle, Screen.Requests -> Box(Modifier.fillMaxSize().padding(24.dp)) {
+                    Text("Önska och Önskemål finns på TV:n och i webben (JPTV Web).")
+                }
             }
         }
     }

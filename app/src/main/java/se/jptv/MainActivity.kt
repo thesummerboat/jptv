@@ -203,6 +203,9 @@ fun JptvApp(vm: AppViewModel = viewModel()) {
                 Screen.YouTube -> se.jptv.ui.YouTubeScreen(vm)
                 is Screen.YouTubeChannel -> se.jptv.ui.YouTubeChannelScreen(vm, screen.id, screen.name)
                 Screen.YouTubeSearch -> se.jptv.ui.YouTubeSearchScreen(vm)
+                Screen.Wish -> se.jptv.ui.WishScreen(vm)
+                is Screen.WishTitle -> se.jptv.ui.WishTitleScreen(vm, screen.type, screen.tmdb, screen.title)
+                Screen.Requests -> se.jptv.ui.RequestsScreen(vm)
             }
             }
         }

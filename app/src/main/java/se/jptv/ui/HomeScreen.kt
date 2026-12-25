@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -85,9 +87,11 @@ fun HomeScreen(vm: AppViewModel) {
     )
 }
 
-/** Menyn överst på hemskärmen: Live-TV, biblioteken, Sök och Inställningar. */
+/** Menyn överst på hemskärmen: Live-TV, biblioteken, Sök, Önska och Inställningar. */
 @Composable
 private fun HomeTopBar(vm: AppViewModel, topFocus: FocusRequester) {
+    // Hur många önskemål som väntar på OK (siffran på Önska).
+    androidx.compose.runtime.LaunchedEffect(vm.returnCount) { vm.refreshWishPending() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -96,19 +100,29 @@ private fun HomeTopBar(vm: AppViewModel, topFocus: FocusRequester) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("JPTV", style = MaterialTheme.typography.headlineMedium, color = JptvColors.Accent)
-        Spacer(Modifier.width(16.dp))
-        Button(onClick = { vm.open(Screen.LiveTv) }, modifier = Modifier.focusRequester(topFocus)) {
-            Text("Live-TV")
-        }
-        vm.visibleSections.forEach { section ->
-            OutlinedButton(onClick = { vm.open(Screen.Section(section)) }) {
-                Text(if (section.key in vm.favoriteSections) "★ ${section.title}" else section.title)
+        Spacer(Modifier.width(4.dp))
+        // Knapparna rullar i sidled om de inte får plats (många bibliotek); klockan står kvar till höger.
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Button(onClick = { vm.open(Screen.LiveTv) }, modifier = Modifier.focusRequester(topFocus)) {
+                Text("Live-TV")
             }
+            vm.visibleSections.forEach { section ->
+                OutlinedButton(onClick = { vm.open(Screen.Section(section)) }) {
+                    Text(if (section.key in vm.favoriteSections) "★ ${section.title}" else section.title)
+                }
+            }
+            OutlinedButton(onClick = { vm.open(Screen.YouTube) }) { Text("YouTube") }
+            OutlinedButton(onClick = { vm.open(Screen.Search) }) { Text("Sök") }
+            OutlinedButton(onClick = { vm.openWish() }) { Text(if (vm.wishPending > 0) "Önska · ${vm.wishPending}" else "Önska") }
+            OutlinedButton(onClick = { vm.open(Screen.Settings) }) { Text("Inställningar") }
         }
-        OutlinedButton(onClick = { vm.open(Screen.YouTube) }) { Text("YouTube") }
-        OutlinedButton(onClick = { vm.open(Screen.Search) }) { Text("Sök") }
-        OutlinedButton(onClick = { vm.open(Screen.Settings) }) { Text("Inställningar") }
-        Spacer(Modifier.weight(1f))
         Clock()
     }
 }

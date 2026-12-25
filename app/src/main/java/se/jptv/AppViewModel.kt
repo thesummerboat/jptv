@@ -50,6 +50,12 @@ sealed interface Screen {
     data object YouTube : Screen
     data class YouTubeChannel(val id: String, val name: String = "") : Screen
     data object YouTubeSearch : Screen
+    /** Önska: sök titlar att önska och bläddra i Upptäck (TMDB via JPTV Web). */
+    data object Wish : Screen
+    /** En titel ur Upptäck: betyg, recensioner, trailer och Önska. */
+    data class WishTitle(val type: String, val tmdb: Int, val title: String = "") : Screen
+    /** Önskemål: önskningar och anmälningar med status från Radarr och Sonarr. */
+    data object Requests : Screen
 }
 
 sealed interface PlayRequest {
@@ -228,6 +234,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             Result.failure(e)
         }
+
+    /** Anrop till JPTV Web (Önskemål, Upptäck): letar upp den först och svarar med felet i stället för att kasta. */
+    suspend fun <T> withWeb(block: suspend (se.jptv.web.JptvWeb) -> T): Result<T> =
+        try {
+            if (webBase() == null) throw java.io.IOException("JPTV Web på Unraid hittades inte")
+            Result.success(block(web))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
+    /** Önskemål som väntar på OK (siffran på Önska i menyn). */
+    var wishPending by mutableStateOf(0)
+
+    /** Upptäck från förra besöket, så att sidan syns direkt när man kommer tillbaka. */
+    var wishHome: se.jptv.web.DiscoverHome? = null
+
+    fun refreshWishPending() {
+        viewModelScope.launch { withWeb { it.requests() }.onSuccess { wishPending = it.pending } }
+    }
+
+    /** Önska från menyn: alltid från början (tom sökning, överst). */
+    fun openWish() {
+        focusKeys.remove("wish_focus")
+        focusKeys.remove("wish_query")
+        scrollPositions.keys.removeAll { it.startsWith("wish_") }
+        open(Screen.Wish)
+    }
 
     /** Skickar ett önskemål (uhd: i 4K). Returnerar titeln med ny status, eller felet. */
     suspend fun wish(item: se.jptv.web.WishItem, by: String = wisherName, uhd: Boolean = false): Result<se.jptv.web.WishItem> =

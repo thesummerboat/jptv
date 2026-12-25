@@ -232,7 +232,7 @@ fun SearchScreen(vm: AppViewModel) {
 /** Önska en titel som saknas i Plex: skickas till JPTV Web på Unraid, där den godkänns. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun BoxScope.WishPopup(vm: AppViewModel, item: WishItem, onClose: () -> Unit, onUpdated: (WishItem) -> Unit) {
+fun BoxScope.WishPopup(vm: AppViewModel, item: WishItem, onClose: () -> Unit, onUpdated: (WishItem) -> Unit) {
     val focus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     var sending by remember { mutableStateOf(false) }
@@ -269,7 +269,7 @@ private fun BoxScope.WishPopup(vm: AppViewModel, item: WishItem, onClose: () -> 
                 vm.wish(item, uhd = uhd)
                     .onSuccess {
                         onUpdated(it)
-                        message = (if (uhd) "Önskad i 4K!" else "Önskad!") + " Den syns under Önskemål i JPTV Web på Unraid."
+                        message = (if (uhd) "Önskad i 4K!" else "Önskad!") + " Följ den under Önska → Önskemål."
                         delay(2000)
                         onClose()
                     }

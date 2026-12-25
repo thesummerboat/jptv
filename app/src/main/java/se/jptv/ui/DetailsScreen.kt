@@ -1,6 +1,8 @@
 package se.jptv.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,17 +35,21 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 import se.jptv.AppViewModel
 import se.jptv.Screen
 import se.jptv.plex.PlexItem
 
-/** Detaljsida för film eller avsnitt: Fortsätt / Börja om / markera som sett. */
+/** Detaljsida för film eller avsnitt: Fortsätt / Börja om / markera som sett / Anmäl problem. */
 @Composable
 fun DetailsScreen(vm: AppViewModel, initial: PlexItem) {
     // Hämta färsk information (aktuell position, spår) men visa direkt det vi redan har.
     var item by remember { mutableStateOf(initial) }
     var watched by remember { mutableStateOf(initial.watched) }
     val playFocus = remember { FocusRequester() }
+    val reportFocus = remember { FocusRequester() }
+    var reporting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     var logo by remember { mutableStateOf(initial.logo) }
     var trailer by remember { mutableStateOf<PlexItem?>(null) }
@@ -154,7 +161,8 @@ fun DetailsScreen(vm: AppViewModel, initial: PlexItem) {
             }
 
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Rullar i sidled om knapparna inte får plats (fokus tar med sig raden).
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 val resume = item.viewOffsetMs > 0
                 Button(onClick = { vm.play(item) }, modifier = Modifier.focusRequester(playFocus)) {
                     Text(if (resume) "▶ Fortsätt från ${formatTime(item.viewOffsetMs)}" else "▶ Spela")
@@ -173,7 +181,17 @@ fun DetailsScreen(vm: AppViewModel, initial: PlexItem) {
                 item.showContainer()?.let { show ->
                     OutlinedButton(onClick = { vm.open(Screen.Episodes(show)) }) { Text("Alla avsnitt") }
                 }
+                // Fel språk, dålig bild …: JPTV Web laddar ner en annan version.
+                if (item.type == "movie" || item.type == "episode") {
+                    OutlinedButton(onClick = { reporting = true }, modifier = Modifier.focusRequester(reportFocus)) { Text("Anmäl problem") }
+                }
             }
+        }
+        if (reporting) {
+            ReportPopup(vm, item, onClose = {
+                reporting = false
+                scope.launch { reportFocus.requestWhenReady() }
+            })
         }
     }
     LaunchedEffect(Unit) { playFocus.requestWhenReady() }

@@ -31,6 +31,8 @@ data class WishItem(
     val uhdKey: String? = null,
     /** 4K-önskemålets status. */
     val uhdStatus: String? = null,
+    /** Från Upptäck (TMDB): JPTV Web tar fram Radarrs och Sonarrs id:n själv. */
+    val tmdb: Int? = null,
 ) {
     val isShow: Boolean get() = type == "show"
 
@@ -49,6 +51,7 @@ data class WishItem(
         .put("year", year ?: JSONObject.NULL).put("summary", summary ?: JSONObject.NULL)
         .put("thumb", thumb ?: JSONObject.NULL).put("art", art ?: JSONObject.NULL)
         .put("by", by).put("uhd", uhd)
+        .apply { if (tmdb != null) put("tmdb", tmdb) }
 
     companion object {
         private fun isOpen(status: String?) = status == null || status == "declined"
@@ -155,6 +158,58 @@ class JptvWeb(http: OkHttpClient) {
     suspend fun report(key: String, reason: String, by: String): String =
         send("POST", "/api/report", JSONObject().put("key", key).put("reason", reason).put("by", by))
             .optString("ok").ifBlank { "Anmäld" }
+
+    // ---------- Önskemål och Upptäck
+
+    suspend fun requests(): RequestsPage = RequestsPage.parse(getJson("/api/requests"))
+
+    /** Radarrs och Sonarrs status för de godkända önskemålen (kan ta några sekunder). */
+    suspend fun arrStatuses(): Map<String, ArrStatus> = ArrStatus.map(getJson("/api/requests/arr", 30))
+
+    /** OK: skickas till Radarr/Sonarr. Svarar med anteckningen ("Tillagd i Radarr …"). */
+    suspend fun approve(id: String): String =
+        send("POST", "/api/requests/$id/approve", null).optJSONObject("request")?.optString("note")?.takeIf { it.isNotBlank() } ?: "Godkänd"
+
+    suspend fun decline(id: String) {
+        send("POST", "/api/requests/$id/decline", null)
+    }
+
+    suspend fun removeRequest(id: String) {
+        send("DELETE", "/api/requests/$id", null)
+    }
+
+    /** "search" (Sök igen) eller "retry" (Släng och sök annan). */
+    suspend fun arrAction(id: String, action: String): String {
+        require(action == "search" || action == "retry")
+        return send("POST", "/api/requests/$id/$action", null).optString("ok").ifBlank { "Klart" }
+    }
+
+    /** Skanna biblioteken i Plex. Svarar med bibliotekens namn. */
+    suspend fun scanLibrary(): List<String> {
+        val arr = send("POST", "/api/library/scan", JSONObject()).optJSONArray("sections") ?: return emptyList()
+        return (0 until arr.length()).map { arr.optString(it) }
+    }
+
+    suspend fun discoverHome(): DiscoverHome = DiscoverHome.parse(getJson("/api/tmdb/home", 30))
+
+    suspend fun discoverSearch(query: String): List<DiscoverCard> {
+        val q = java.net.URLEncoder.encode(query, "UTF-8")
+        return DiscoverCard.list(getJson("/api/tmdb/search?q=$q").optJSONArray("items"))
+    }
+
+    suspend fun discoverTitle(type: String, tmdb: Int): DiscoverTitle =
+        DiscoverTitle.parse(getJson("/api/tmdb/title/${if (type == "show") "show" else "movie"}/$tmdb", 30))
+            ?: throw IOException("Titeln hittades inte")
+
+    suspend fun opinions(type: String, tmdb: Int): Opinions =
+        Opinions.parse(getJson("/api/tmdb/opinions/${if (type == "show") "show" else "movie"}/$tmdb", 30))
+
+    /** TMDB-bild via JPTV Web (eller annan full adress som den är). */
+    fun image(url: String?, size: String = "w342"): String? {
+        val u = url?.takeIf { it.isNotBlank() } ?: return null
+        tmdbImagePath(u, size)?.let { p -> return baseUrl?.let { it + p } }
+        return if (u.startsWith("http")) u else null
+    }
 
     // ---------- YouTube
 
